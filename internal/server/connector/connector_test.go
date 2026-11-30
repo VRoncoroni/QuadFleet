@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"golang.org/x/crypto/ssh"
+
 	"github.com/vroncoroni/quadfleet/internal/agent"
 	"github.com/vroncoroni/quadfleet/internal/api"
 	"github.com/vroncoroni/quadfleet/internal/pki"
@@ -128,6 +130,18 @@ func TestSSHConnector(t *testing.T) {
 		t.Fatal(err)
 	}
 	exercise(t, c, env)
+
+	// sshd offers several host key types: pinning any one of them must work.
+	for _, k := range []string{srv.HostKeyLine(), string(ssh.MarshalAuthorizedKey(srv.ECDSAHostKey))} {
+		host.SSHHostKey = k
+		c, err := m.For(host)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.Health(context.Background()); err != nil {
+			t.Fatalf("pinned %s: %v", strings.Fields(k)[0], err)
+		}
+	}
 
 	// A wrong pinned host key must abort the connection.
 	other := testutil.StartSSHServer(t, func(string, io.Writer) int { return 0 })

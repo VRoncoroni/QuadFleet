@@ -28,7 +28,7 @@ fail() {
 dump() {
 	echo "---- agent logs"; sudo journalctl -u quadfleet-agent --no-pager -n 50 || true
 	echo "---- server logs"; tail -n 50 "$WORK/server.log" 2>/dev/null || true
-	echo "---- hello.service"; sudo -u "$APP_USER" XDG_RUNTIME_DIR="/run/user/$(id -u "$APP_USER")" systemctl --user status hello.service --no-pager || true
+	echo "---- hello.service"; (cd / && as_app systemctl --user status hello.service --no-pager) || true
 }
 cleanup() {
 	if [ -n "${SERVER_PID:-}" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi

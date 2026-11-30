@@ -203,10 +203,21 @@ func (m *Manager) newSSH(h *store.Host) (Connector, error) {
 			User:            user,
 			Auth:            []ssh.AuthMethod{ssh.PublicKeys(signer)},
 			HostKeyCallback: ssh.FixedHostKey(hostKey),
-			Timeout:         10 * time.Second,
+			// Negotiate the pinned key type: sshd offers several host keys
+			// and would otherwise present another one than the pinned key.
+			HostKeyAlgorithms: HostKeyAlgorithms(hostKey),
+			Timeout:           10 * time.Second,
 		},
 		Timeout: m.cfg.Timeout,
 	}, nil
+}
+
+// HostKeyAlgorithms returns the signature algorithms usable with a host key.
+func HostKeyAlgorithms(k ssh.PublicKey) []string {
+	if k.Type() == ssh.KeyAlgoRSA {
+		return []string{ssh.KeyAlgoRSASHA512, ssh.KeyAlgoRSASHA256, ssh.KeyAlgoRSA}
+	}
+	return []string{k.Type()}
 }
 
 // ParseHostKey parses a host public key in authorized_keys or known_hosts

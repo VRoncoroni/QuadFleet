@@ -2,7 +2,9 @@ package testutil
 
 import (
 	"bytes"
+	"crypto/ecdsa"
 	"crypto/ed25519"
+	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/binary"
 	"encoding/pem"
@@ -21,6 +23,9 @@ import (
 type SSHServer struct {
 	Addr    string
 	HostKey ssh.PublicKey
+	// ECDSAHostKey is a second host key offered by the server, like sshd
+	// does with several key types.
+	ECDSAHostKey ssh.PublicKey
 	// ClientKeyFile is a private key accepted by the server.
 	ClientKeyFile string
 }
@@ -52,6 +57,12 @@ func StartSSHServer(t testing.TB, handler func(cmd string, stdout io.Writer) int
 		},
 	}
 	cfg.AddHostKey(hostSigner)
+	ecKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	ecSigner, err := ssh.NewSignerFromKey(ecKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.AddHostKey(ecSigner)
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +77,7 @@ func StartSSHServer(t testing.TB, handler func(cmd string, stdout io.Writer) int
 			go serveSSH(c, cfg, handler)
 		}
 	}()
-	return &SSHServer{Addr: ln.Addr().String(), HostKey: hostSigner.PublicKey(), ClientKeyFile: keyFile}
+	return &SSHServer{Addr: ln.Addr().String(), HostKey: hostSigner.PublicKey(), ECDSAHostKey: ecSigner.PublicKey(), ClientKeyFile: keyFile}
 }
 
 // HostKeyLine returns the host key in authorized_keys format.
