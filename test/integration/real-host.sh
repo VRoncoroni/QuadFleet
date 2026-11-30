@@ -187,8 +187,13 @@ for HOST in agent-host ssh-host; do
 	[ "$state" = inactive ] || [ "$state" = failed ] || fail "[$HOST] hello.service still $state after stop"
 
 	log "[$HOST] security checks"
-	[ "$(api_status GET "$U/units/ssh.service")" = 404 ] || fail "[$HOST] non-Quadlet unit reachable"
-	[ "$(api_status GET "/api/hosts/$HOST/users/root/units")" = 404 ] || fail "[$HOST] root account reachable"
+	code=$(api_status GET "$U/units/ssh.service")
+	[ "$code" = 404 ] || fail "[$HOST] non-Quadlet unit reachable (HTTP $code)"
+	# The admin's wildcard grant lets the request through; the host refuses it.
+	code=$(api_status GET "/api/hosts/$HOST/users/root/units")
+	[ "$code" = 403 ] || fail "[$HOST] root account not refused by the host (HTTP $code)"
+	code=$(api_status POST "$U/units/ssh.service/action" '{"action":"stop"}')
+	[ "$code" = 404 ] || fail "[$HOST] action on a non-Quadlet unit not refused (HTTP $code)"
 done
 
 log "audit log"
