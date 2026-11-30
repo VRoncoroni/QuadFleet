@@ -22,7 +22,7 @@ CSRF=""
 log() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 fail() {
 	printf '\033[1;31mFAIL: %s\033[0m\n' "$*" >&2
-	dump
+	dump >&2 2>&1
 	exit 1
 }
 dump() {
@@ -143,6 +143,11 @@ for HOST in agent-host ssh-host; do
 	U="/api/hosts/$HOST/users/$APP_USER"
 	log "[$HOST] daemon-reload so that Quadlet generates hello.service"
 	api POST "$U/daemon-reload" | jq -c .
+	if [ "$HOST" = agent-host ]; then
+		echo "quadlet dry-run:"
+		(cd / && as_app /usr/libexec/podman/quadlet -dryrun -user) 2>&1 | head -30 || true
+		(cd / && as_app systemctl --user status hello.service --no-pager) 2>&1 | head -5 || true
+	fi
 	api GET "$U/units" | jq -c '.units[] | {unit_name, quadlet_file, active_state}'
 	[ "$(api GET "$U/units" | jq -r '.units[] | select(.unit_name == "hello.service") | .quadlet_file')" = hello.container ] ||
 		fail "[$HOST] hello.service not discovered"
