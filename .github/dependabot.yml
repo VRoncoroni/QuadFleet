@@ -1,18 +1,32 @@
+# Updates are grouped per ecosystem (one pull request each) and target main.
 version: 2
 updates:
   - package-ecosystem: gomod
     directory: /
+    target-branch: main
     schedule:
       interval: weekly
+    groups:
+      go-modules:
+        patterns: ["*"]
   - package-ecosystem: npm
     directory: /web
+    target-branch: main
     schedule:
       interval: weekly
+    groups:
+      web-tooling:
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
+    target-branch: main
     schedule:
       interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
   - package-ecosystem: docker
     directory: /
+    target-branch: main
     schedule:
       interval: weekly

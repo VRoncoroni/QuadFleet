@@ -14,6 +14,8 @@ make lint          # golangci-lint, ESLint, shellcheck
 
 Tooling: Go (version from `go.mod`), Node.js ≥ 20 (web UI lint/tests only), golangci-lint v2, shellcheck.
 
+golangci-lint must be built with a Go version at least as recent as the `toolchain` of `go.mod`. If the release binary is older, build it from source: `go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest`.
+
 ## Repository layout
 
 | Path | Content |
