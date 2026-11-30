@@ -31,7 +31,7 @@ dump() {
 	echo "---- hello.service"; sudo -u "$APP_USER" XDG_RUNTIME_DIR="/run/user/$(id -u "$APP_USER")" systemctl --user status hello.service --no-pager || true
 }
 cleanup() {
-	[ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2>/dev/null || true
+	if [ -n "${SERVER_PID:-}" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
 	sudo systemctl stop quadfleet-agent 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -66,7 +66,7 @@ log "create the container account with deploy/scripts/create-container-user.sh"
 sudo "$ROOT/deploy/scripts/create-container-user.sh" --user "$APP_USER" --persistent-journal
 APP_UID=$(id -u "$APP_USER")
 APP_HOME=$(getent passwd "$APP_USER" | cut -d: -f6)
-as_app() { sudo -u "$APP_USER" -H env XDG_RUNTIME_DIR="/run/user/$APP_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$APP_UID/bus" "$@"; }
+as_app() { sudo -u "$APP_USER" env HOME="$APP_HOME" XDG_CONFIG_HOME="$APP_HOME/.config" XDG_RUNTIME_DIR="/run/user/$APP_UID" DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$APP_UID/bus" "$@"; }
 (cd / && as_app podman pull -q "$IMAGE")
 sudo -u "$APP_USER" tee "$APP_HOME/.config/containers/systemd/hello.container" >/dev/null <<Q
 [Unit]

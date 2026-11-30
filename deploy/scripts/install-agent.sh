@@ -55,7 +55,10 @@ install -d -o root -g root -m 0755 "$ETC"
 install -d -o root -g root -m 0700 "$ETC/tls"
 
 if [ "$MODE" = agent ]; then
-	[ -f "$CERT" ] && [ -f "$KEY" ] && [ -f "$CA" ] || { echo "--cert, --key and --ca are required in agent mode" >&2; exit 2; }
+	if [ ! -f "$CERT" ] || [ ! -f "$KEY" ] || [ ! -f "$CA" ]; then
+		echo "--cert, --key and --ca are required in agent mode" >&2
+		exit 2
+	fi
 	install -o root -g root -m 0644 "$CERT" "$ETC/tls/agent.crt"
 	install -o root -g root -m 0600 "$KEY" "$ETC/tls/agent.key"
 	install -o root -g root -m 0644 "$CA" "$ETC/tls/ca.crt"
