@@ -32,6 +32,7 @@ dump() {
 	echo "---- quadlet generator"
 	ls -la /usr/lib/systemd/user-generators/ /usr/libexec/podman/quadlet 2>&1 || true
 	(cd / && as_app /usr/libexec/podman/quadlet -dryrun -user -v) 2>&1 | tail -40 || true
+	echo "---- user manager environment"; (cd / && as_app systemctl --user show-environment) 2>&1 | grep -E '^(HOME|XDG_)' || true
 	echo "---- user manager journal"; sudo journalctl --no-pager -n 30 _UID="$(id -u "$APP_USER")" 2>&1 || true
 }
 cleanup() {
@@ -60,6 +61,10 @@ api_status() { # api_status METHOD PATH [JSON] -> HTTP code only
 }
 
 log "host prerequisites"
+# GitHub runner images put the runner's XDG_* paths in /etc/environment; pam_env
+# would inject them into every user manager (see create-container-user.sh).
+grep -E '^XDG_' /etc/environment || true
+sudo sed -i -E '/^XDG_(RUNTIME_DIR|CONFIG_HOME|DATA_HOME|CACHE_HOME|STATE_HOME)=/d' /etc/environment
 # Ubuntu >= 23.10 restricts unprivileged user namespaces through AppArmor.
 sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
 command -v podman >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq podman; }

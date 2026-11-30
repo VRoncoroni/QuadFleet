@@ -39,6 +39,13 @@ done
 
 log() { printf '==> %s\n' "$*"; }
 
+# Per-user XDG variables in /etc/environment are injected by pam_env into
+# every systemd --user manager and point Quadlet at another user's directories.
+if grep -Eq '^[[:space:]]*(export[[:space:]]+)?XDG_(RUNTIME_DIR|CONFIG_HOME|DATA_HOME)=' /etc/environment 2>/dev/null; then
+	echo "warning: /etc/environment sets XDG_RUNTIME_DIR/XDG_CONFIG_HOME/XDG_DATA_HOME; this breaks rootless Quadlet" >&2
+	echo "         (the user managers would use those paths). Remove them and run: systemctl restart user@<uid>" >&2
+fi
+
 if ! id "$USER_NAME" >/dev/null 2>&1; then
 	log "creating user $USER_NAME"
 	args=(--create-home --shell /bin/bash --comment "Quadlet containers ($USER_NAME)")
