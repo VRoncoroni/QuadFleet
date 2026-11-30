@@ -29,6 +29,10 @@ dump() {
 	echo "---- agent logs"; sudo journalctl -u quadfleet-agent --no-pager -n 50 || true
 	echo "---- server logs"; tail -n 50 "$WORK/server.log" 2>/dev/null || true
 	echo "---- hello.service"; (cd / && as_app systemctl --user status hello.service --no-pager) || true
+	echo "---- quadlet generator"
+	ls -la /usr/lib/systemd/user-generators/ /usr/libexec/podman/quadlet 2>&1 || true
+	(cd / && as_app /usr/libexec/podman/quadlet -dryrun -user -v) 2>&1 | tail -40 || true
+	echo "---- user manager journal"; sudo journalctl --no-pager -n 30 _UID="$(id -u "$APP_USER")" 2>&1 || true
 }
 cleanup() {
 	if [ -n "${SERVER_PID:-}" ]; then kill "$SERVER_PID" 2>/dev/null || true; fi
