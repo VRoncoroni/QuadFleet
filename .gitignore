@@ -1,0 +1,9 @@
+/dist/
+/coverage.out
+/coverage.html
+web/node_modules/
+*.db
+*.db-shm
+*.db-wal
+.idea/
+.vscode/

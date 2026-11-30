@@ -1,0 +1,26 @@
+[Unit]
+Description=QuadFleet host agent (Podman Quadlet management API, mTLS)
+Documentation=https://github.com/vroncoroni/quadfleet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Runs as root to switch to the managed Linux users (setuid helper). Only the
+# accounts listed in allowed_users can be targeted.
+ExecStart=/usr/local/bin/quadfleet-agent serve --config /etc/quadfleet/agent.yaml
+Restart=on-failure
+RestartSec=5s
+# Hardening compatible with spawning rootless podman as other users.
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "ccr-*"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_PKGS: ./cmd/... ./internal/... ./web
+
+jobs:
+  lint-go:
+    name: Lint (Go)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go mod tidy is clean
+        run: |
+          go mod tidy
+          git diff --exit-code go.mod go.sum
+      - name: go vet
+        run: go vet ${{ env.GO_PKGS }}
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+
+  lint-web:
+    name: Lint & test (web UI)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run lint
+      - run: npm test
+
+  lint-shell:
+    name: Lint (shell)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        run: shellcheck --version && shellcheck deploy/scripts/*.sh scripts/*.sh test/integration/*.sh internal/testutil/fakebin/*
+
+  test:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go test (race + coverage)
+        run: go test -race -covermode=atomic -coverprofile=coverage.out ${{ env.GO_PKGS }}
+      - name: Coverage summary
+        run: |
+          go tool cover -func=coverage.out | tail -1
+          echo "### Coverage: $(go tool cover -func=coverage.out | tail -1 | awk '{print $3}')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+
+  vuln:
+    name: Vulnerability scan
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ${{ env.GO_PKGS }}
+
+  e2e:
+    name: End-to-end (fake systemd)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test -tags e2e -count=1 -v ./test/e2e/
+
+  build:
+    name: Build ${{ matrix.goarch }}
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make build GOARCH=${{ matrix.goarch }}
+      - name: Smoke test
+        if: matrix.goarch == 'amd64'
+        run: |
+          ./dist/linux-amd64/quadfleet-server version
+          ./dist/linux-amd64/quadfleet-agent version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quadfleet-linux-${{ matrix.goarch }}
+          path: dist/linux-${{ matrix.goarch }}/
+
+  integration:
+    name: Integration (real systemd + rootless Podman)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: quadfleet-linux-amd64
+          path: bin
+      - run: chmod +x bin/*
+      - run: ./test/integration/real-host.sh bin
+
+  image:
+    name: Container image
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Containerfile
+          push: false
+          load: true
+          tags: quadfleet-server:ci
+      - name: Smoke test
+        run: docker run --rm quadfleet-server:ci version

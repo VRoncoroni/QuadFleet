@@ -1,0 +1,25 @@
+# Runs the QuadFleet control plane itself as a rootless Quadlet container.
+# Copy to ~/.config/containers/systemd/ (or /etc/containers/systemd/) with
+# server.yaml and the PKI in ~/.config/quadfleet/, then:
+#   systemctl --user daemon-reload && systemctl --user start quadfleet-server
+[Unit]
+Description=QuadFleet control plane
+After=network-online.target
+
+[Container]
+Image=ghcr.io/vroncoroni/quadfleet-server:latest
+ContainerName=quadfleet-server
+PublishPort=127.0.0.1:8080:8080
+Volume=quadfleet-data:/var/lib/quadfleet:Z
+Volume=%h/.config/quadfleet:/etc/quadfleet:ro,Z
+# Creates the first administrator on an empty database (remove afterwards).
+# Secret=quadfleet-admin-password,type=env,target=QUADFLEET_ADMIN_PASSWORD
+NoNewPrivileges=true
+ReadOnly=true
+HealthCmd=/usr/local/bin/quadfleet-server version
+
+[Service]
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

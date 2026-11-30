@@ -1,0 +1,19 @@
+#!/bin/sh
+# Fake podman used by the QuadFleet test-suite.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+echo "podman $*" >>"$here/calls.log"
+case "${1:-}" in
+ps)
+	echo "0123456789abcdef"
+	;;
+inspect)
+	cat <<'JSON'
+[{"Id":"0123456789abcdef","Name":"systemd-caddy","Config":{"Env":["PATH=/usr/bin","DB_PASSWORD=hunter2","API_TOKEN=s3cr3t","MODE=prod"]},"State":{"Status":"running"}}]
+JSON
+	;;
+*)
+	echo "fake podman: unsupported command $1" >&2
+	exit 2
+	;;
+esac

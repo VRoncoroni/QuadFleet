@@ -1,0 +1,53 @@
+# QuadFleet control-plane configuration (/etc/quadfleet/server.yaml).
+# Every key is optional unless stated otherwise; defaults are shown.
+
+# Listen address. Without `tls`, serve plain HTTP behind a TLS reverse proxy.
+listen: ":8080"
+# tls:
+#   cert_file: /etc/quadfleet/tls/server.crt
+#   key_file: /etc/quadfleet/tls/server.key
+
+# SQLite database (created on first start, mode 0600).
+database: /var/lib/quadfleet/quadfleet.db
+
+session_ttl: 12h
+# Must stay true in production (HTTPS). Set to false only for local tests.
+secure_cookies: true
+# Reverse proxies allowed to set X-Forwarded-For (IPs or CIDRs).
+trusted_proxies: [127.0.0.1, "::1"]
+
+# Local accounts (bcrypt). Can be disabled when OIDC is enabled.
+local_auth: true
+
+# mTLS client identity used to reach the agents, and CA used to verify them.
+agent_client:
+  cert_file: /etc/quadfleet/pki/quadfleet-central.crt
+  key_file: /etc/quadfleet/pki/quadfleet-central.key
+  ca_file: /etc/quadfleet/pki/ca.crt
+
+# SSH connector defaults (per-host overrides are possible).
+ssh:
+  user: quadfleet-ctrl
+  key_file: /etc/quadfleet/ssh/id_ed25519
+
+# Timeout of a single operation on a host, and host health-check period.
+command_timeout: 60s
+health_interval: 60s
+
+# OpenID Connect (Keycloak, Authentik, Entra ID, Google, Dex...).
+oidc:
+  enabled: false
+  issuer: https://sso.example.com/realms/infra
+  client_id: quadfleet
+  # Prefer QUADFLEET_OIDC_CLIENT_SECRET (EnvironmentFile) or client_secret_file.
+  # client_secret: ...
+  # client_secret_file: /etc/quadfleet/oidc-secret
+  redirect_url: https://quadfleet.example.com/api/auth/oidc/callback
+  scopes: [openid, profile, email, groups]
+  username_claim: preferred_username
+  groups_claim: groups
+  display_name_claim: name
+  # Only members of these groups may log in (optional).
+  # allowed_groups: [platform, developers]
+
+log_level: info

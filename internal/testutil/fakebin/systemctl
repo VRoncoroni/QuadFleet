@@ -1,0 +1,68 @@
+#!/bin/sh
+# Fake systemctl used by the QuadFleet test-suite. Unit states are stored in
+# <dir>/state/<unit> next to this script.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+state="$here/state"
+mkdir -p "$state"
+echo "systemctl $*" >>"$here/calls.log"
+if [ "${1:-}" != "--user" ]; then
+	echo "fake systemctl: only --user is supported" >&2
+	exit 2
+fi
+shift
+cmd=$1
+shift
+# Drop options up to "--".
+while [ $# -gt 0 ] && [ "$1" != "--" ]; do shift; done
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+show)
+	first=1
+	for u in "$@"; do
+		[ "$first" -eq 1 ] || echo
+		first=0
+		st=$(cat "$state/$u" 2>/dev/null || echo inactive)
+		sub=dead
+		pid=0
+		if [ "$st" = active ]; then sub=running; pid=4242; fi
+		if [ "$st" = failed ]; then sub=failed; fi
+		echo "Id=$u"
+		echo "Description=Fake $u"
+		echo "LoadState=loaded"
+		echo "ActiveState=$st"
+		echo "SubState=$sub"
+		echo "MainPID=$pid"
+		echo "MemoryCurrent=1048576"
+		echo "ActiveEnterTimestampMonotonic=1"
+		echo "NRestarts=0"
+		echo "ExecMainStatus=0"
+		echo "Environment=DB_PASSWORD=hunter2 MODE=prod"
+	done
+	;;
+cat)
+	echo "# /run/user/fake/systemd/generator/$1"
+	echo "[Service]"
+	echo "ExecStart=/usr/bin/podman run --name systemd-$1 --env API_TOKEN=s3cr3t docker.io/library/caddy"
+	;;
+start | restart)
+	case "$1" in *broken*)
+		echo "Job for $1 failed because the control process exited with error code." >&2
+		echo failed >"$state/$1"
+		exit 1
+		;;
+	esac
+	echo active >"$state/$1"
+	;;
+stop)
+	echo inactive >"$state/$1"
+	;;
+daemon-reload)
+	touch "$here/daemon-reloaded"
+	;;
+*)
+	echo "fake systemctl: unsupported command $cmd" >&2
+	exit 2
+	;;
+esac

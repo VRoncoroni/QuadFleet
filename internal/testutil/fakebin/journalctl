@@ -1,0 +1,10 @@
+#!/bin/sh
+# Fake journalctl used by the QuadFleet test-suite.
+set -eu
+here=$(cd "$(dirname "$0")" && pwd)
+echo "journalctl $*" >>"$here/calls.log"
+cat <<'JSON'
+{"__REALTIME_TIMESTAMP":"1700000000000000","PRIORITY":"6","MESSAGE":"server started","_PID":"4242","SYSLOG_IDENTIFIER":"caddy"}
+{"__REALTIME_TIMESTAMP":"1700000001000000","PRIORITY":"4","MESSAGE":"slow request","_PID":"4242","SYSLOG_IDENTIFIER":"caddy"}
+{"__REALTIME_TIMESTAMP":"1700000002000000","PRIORITY":"3","MESSAGE":[101,114,114,111,114],"_PID":"4242","SYSLOG_IDENTIFIER":"caddy"}
+JSON

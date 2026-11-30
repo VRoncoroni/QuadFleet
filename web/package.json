@@ -1,0 +1,16 @@
+{
+  "name": "quadfleet-web",
+  "private": true,
+  "description": "QuadFleet web UI (vanilla ES modules, no build step)",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "node --test \"test/**/*.test.js\""
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0"
+  }
+}
